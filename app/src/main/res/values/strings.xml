@@ -1,0 +1,45 @@
+<resources>
+    <string name="app_name">1DM Clone</string>
+    <string name="address_bar_placeholder">Search or enter web address</string>
+    <string name="cd_search_engine_picker">Choose search engine</string>
+    <string name="cd_reload_page">Reload page</string>
+    <string name="cd_stop_loading">Stop loading</string>
+    <string name="cd_clear_address">Clear address</string>
+    <string name="cd_nav_back">Navigate back</string>
+    <string name="cd_nav_forward">Navigate forward</string>
+    <string name="cd_nav_home">Open homepage</string>
+    <string name="cd_open_settings">Browser settings</string>
+    <string name="cd_open_in_app">Open</string>
+    <string name="open_in_app_action">Open in %1$s</string>
+    <string name="cd_close_sheet">Close</string>
+
+    <string name="nav_browser">Browser</string>
+    <string name="nav_downloads">Downloads</string>
+    <string name="nav_files">Files</string>
+    <string name="nav_settings">Settings</string>
+
+    <string name="search_engine_sheet_title">Search Engine</string>
+    <string name="search_engine_sheet_subtitle">Choose the default engine used by the start page and address bar.</string>
+
+    <string name="tab_active">Active</string>
+    <string name="tab_queued">Queued</string>
+    <string name="tab_completed">Completed</string>
+
+    <string name="category_all">All</string>
+    <string name="category_videos">Videos</string>
+    <string name="category_music">Music</string>
+    <string name="category_documents">Documents</string>
+    <string name="category_archives">Archives</string>
+    <string name="category_apks">APKs</string>
+    <string name="category_others">Others</string>
+    <string name="category_private">Locked</string>
+
+    <string name="download_started_msg">Download queued: %1$s</string>
+    <string name="download_failed_msg">Could not queue download for this link</string>
+    <string name="open_app_failed_msg">No compatible app could handle this link</string>
+    <string name="cache_cleared_msg">Browser cache cleared</string>
+    <string name="notification_channel_name">Active Downloads</string>
+    <string name="notification_channel_desc">Shows live progress for multi-threaded and stream downloads</string>
+    <string name="clipboard_link_prompt">Copied link detected: %1$s</string>
+    <string name="clipboard_download_action">Download</string>
+</resources>

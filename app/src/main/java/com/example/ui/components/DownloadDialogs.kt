@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -41,6 +43,7 @@ import com.example.data.db.DownloadTaskEntity
 import com.example.model.ChecksumResult
 import com.example.model.DownloadFormat
 import com.example.model.LockType
+import com.example.model.MediaFileInfo
 import com.example.model.StreamVariant
 import com.example.ui.NewDownloadDraft
 import kotlin.math.roundToInt
@@ -132,6 +135,11 @@ fun NewDownloadDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                // File details (size, quality, pixels) for direct links
+                if (draft.format == DownloadFormat.DIRECT) {
+                    FileDetailsCard(info = draft.fileInfo, loading = draft.isLoadingFileInfo)
+                }
 
                 // HLS / DASH Resolution Selector
                 if (draft.format == DownloadFormat.HLS || draft.format == DownloadFormat.DASH) {
@@ -402,4 +410,35 @@ fun LockSetupDialog(
             }
         }
     )
+}
+
+@Composable
+fun FileDetailsCard(info: MediaFileInfo?, loading: Boolean) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        modifier = Modifier.fillMaxWidth().testTag("file_details_card")
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("File details", style = MaterialTheme.typography.titleSmall)
+            if (loading || info == null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator(modifier = Modifier.height(16.dp).width(16.dp), strokeWidth = 2.dp)
+                    Text("Checking size and quality…", style = MaterialTheme.typography.bodySmall)
+                }
+            } else {
+                info.detailRows().forEach { (label, value) ->
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.width(84.dp)
+                        )
+                        Text(text = value, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+    }
 }

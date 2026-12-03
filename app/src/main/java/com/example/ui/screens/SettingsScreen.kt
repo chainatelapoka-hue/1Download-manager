@@ -78,14 +78,19 @@ fun SettingsScreen(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri: Uri? ->
         if (uri != null) {
-            runCatching {
+            val persisted = runCatching {
                 context.contentResolver.takePersistableUriPermission(
                     uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 )
+            }.isSuccess
+            if (persisted) {
+                viewModel.setCustomDownloadTreeUri(uri.toString())
+                onShowMessage("Custom download folder set")
+            } else {
+                // Without a persisted grant the folder stops working after a restart; don't save it.
+                onShowMessage("This folder can't be saved. Please pick another folder.")
             }
-            viewModel.setCustomDownloadTreeUri(uri.toString())
-            onShowMessage("Custom download folder set")
         }
     }
 
@@ -188,7 +193,10 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { folderPicker.launch(null) }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(
+                    onClick = { launchPickerSafely(onShowMessage) { folderPicker.launch(null) } },
+                    modifier = Modifier.weight(1f)
+                ) {
                     Text("Pick SD / Folder")
                 }
                 if (settings.customDownloadTreeUri != null) {
@@ -200,10 +208,10 @@ fun SettingsScreen(
                 OutlinedButton(onClick = { showImportDialog = true }, modifier = Modifier.weight(1f)) {
                     Text("Paste Links")
                 }
-                OutlinedButton(onClick = { importTxtLauncher.launch(arrayOf("text/plain", "*/*")) }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = { launchPickerSafely(onShowMessage) { importTxtLauncher.launch(arrayOf("text/plain", "*/*")) } }, modifier = Modifier.weight(1f)) {
                     Text("Import .txt")
                 }
-                OutlinedButton(onClick = { exportTxtLauncher.launch("1dm_links.txt") }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = { launchPickerSafely(onShowMessage) { exportTxtLauncher.launch("1dm_links.txt") } }, modifier = Modifier.weight(1f)) {
                     Text("Export")
                 }
             }
@@ -386,5 +394,16 @@ private fun ToggleSetting(
     ) {
         Text(text = title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+/** Runs a document-picker launch, reporting a message instead of crashing when no picker app exists. */
+private inline fun launchPickerSafely(onShowMessage: (String) -> Unit, launch: () -> Unit) {
+    try {
+        launch()
+    } catch (_: android.content.ActivityNotFoundException) {
+        onShowMessage("No file picker app is available on this device")
+    } catch (_: SecurityException) {
+        onShowMessage("File picker is not allowed on this device")
     }
 }

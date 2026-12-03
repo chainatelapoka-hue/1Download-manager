@@ -38,6 +38,9 @@ import com.example.model.StreamVariant
 import com.example.model.ThemeMode
 import com.example.model.UserAgentMode
 import com.example.network.OkHttpFactory
+import com.example.download.MediaProbe
+import com.example.model.MediaFileInfo
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -84,8 +87,12 @@ data class NewDownloadDraft(
     val mimeType: String = "application/octet-stream",
     val variants: List<StreamVariant> = emptyList(),
     val torrentInfo: ParsedTorrentInfo? = null,
-    val isLoadingMetadata: Boolean = false
+    val isLoadingMetadata: Boolean = false,
+    val fileInfo: MediaFileInfo? = null,
+    val isLoadingFileInfo: Boolean = false
 )
+
+private const val PROBE_TIMEOUT_MS = 12_000L
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -432,11 +439,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onMediaSniffed(tabId: String, media: SniffedMedia) {
+        var isNew = false
         _sniffedMediaByTab.update { map ->
             val currentList = map[tabId].orEmpty()
             if (currentList.any { it.url == media.url }) map
-            else map + (tabId to (listOf(media) + currentList).take(30))
+            else {
+                isNew = true
+                map + (tabId to (listOf(media) + currentList).take(30))
+            }
         }
+        if (isNew) probeSniffedMedia(tabId, media.url, media.mimeType)
     }
 
     fun onAdBlocked() {
@@ -509,8 +521,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 url = url,
                 suggestedName = initialName,
                 format = format,
-                mimeType = mimeType
+                mimeType = mimeType,
+                isLoadingFileInfo = true
             )
+            viewModelScope.launch {
+                val info = probeFileInfo(url, mimeType)
+                _newDownloadDraft.update { draft ->
+                    if (draft?.url == url) draft.copy(fileInfo = info, isLoadingFileInfo = false) else draft
+                }
+            }
+        }
+    }
+
+    /** Probes size, MIME and resolution for a URL. Returns null if the probe times out. */
+    private suspend fun probeFileInfo(url: String, mimeHint: String = ""): MediaFileInfo? {
+        val client = OkHttpFactory.createClient(settings.value.dohEnabled, settings.value.dohProvider)
+        return withTimeoutOrNull(PROBE_TIMEOUT_MS) { MediaProbe.probe(url, client, mimeHint = mimeHint) }
+            ?: MediaFileInfo()
+    }
+
+    private fun probeSniffedMedia(tabId: String, url: String, mimeHint: String) {
+        viewModelScope.launch {
+            val info = probeFileInfo(url, mimeHint)
+            _sniffedMediaByTab.update { map ->
+                val list = map[tabId] ?: return@update map
+                map + (tabId to list.map { if (it.url == url) it.copy(fileInfo = info) else it })
+            }
         }
     }
 

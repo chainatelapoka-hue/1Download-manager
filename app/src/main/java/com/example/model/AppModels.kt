@@ -123,8 +123,74 @@ data class SniffedMedia(
     val mimeType: String,
     val format: DownloadFormat,
     val contentLength: Long = -1L,
-    val detectedAtMillis: Long = System.currentTimeMillis()
+    val detectedAtMillis: Long = System.currentTimeMillis(),
+    val fileInfo: MediaFileInfo? = null
 )
+
+/**
+ * Details of a captured file, filled in by probing the URL.
+ * Any field that could not be determined keeps its default (-1 / 0 / empty).
+ */
+data class MediaFileInfo(
+    val sizeBytes: Long = -1L,
+    val mimeType: String = "",
+    val width: Int = 0,
+    val height: Int = 0,
+    val durationMs: Long = -1L,
+    val bitrateBps: Int = 0
+) {
+    val hasPixels: Boolean get() = width > 0 && height > 0
+
+    /** Quality label based on the shorter side, so portrait video (1080x1920) is still "1080p". */
+    val qualityLabel: String?
+        get() {
+            if (!hasPixels) return null
+            val shortSide = minOf(width, height)
+            return when {
+                shortSide >= 4320 -> "8K"
+                shortSide >= 2160 -> "4K"
+                shortSide >= 1440 -> "1440p"
+                shortSide >= 1080 -> "1080p"
+                shortSide >= 720 -> "720p"
+                shortSide >= 480 -> "480p"
+                shortSide >= 360 -> "360p"
+                else -> "${shortSide}p"
+            }
+        }
+
+    /** Label/value rows to show in the UI. Unknown values are omitted, except size which shows "Unknown". */
+    fun detailRows(): List<Pair<String, String>> = buildList {
+        add("Size" to formatBytes(sizeBytes))
+        qualityLabel?.let { add("Quality" to it) }
+        if (hasPixels) add("Pixels" to "$width × $height")
+        if (durationMs > 0) add("Duration" to formatDuration(durationMs))
+        if (bitrateBps > 0) add("Bitrate" to "${bitrateBps / 1000} kbps")
+        if (mimeType.isNotBlank()) add("Type" to mimeType)
+    }
+
+    companion object {
+        fun formatBytes(bytes: Long): String {
+            if (bytes < 0L) return "Unknown"
+            val units = listOf("B", "KB", "MB", "GB", "TB")
+            var value = bytes.toDouble()
+            var unit = 0
+            while (value >= 1024 && unit < units.lastIndex) {
+                value /= 1024
+                unit++
+            }
+            return if (unit == 0) "$bytes B" else String.format(java.util.Locale.US, "%.1f %s", value, units[unit])
+        }
+
+        fun formatDuration(ms: Long): String {
+            val totalSec = ms / 1000
+            val h = totalSec / 3600
+            val m = (totalSec % 3600) / 60
+            val s = totalSec % 60
+            return if (h > 0) String.format(java.util.Locale.US, "%d:%02d:%02d", h, m, s)
+            else String.format(java.util.Locale.US, "%d:%02d", m, s)
+        }
+    }
+}
 
 data class StreamVariant(
     val label: String,

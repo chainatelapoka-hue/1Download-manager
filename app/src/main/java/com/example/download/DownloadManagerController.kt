@@ -593,14 +593,18 @@ class DownloadManagerController(
         if (!sourceFile.exists() || sourceFile.length() == 0L) return
         val customTree = task.customTreeUri ?: currentSettings.customDownloadTreeUri
         if (!customTree.isNullOrBlank()) {
-            runCatching {
-                val root = DocumentFile.fromTreeUri(context, Uri.parse(customTree)) ?: return@runCatching
-                val doc = root.createFile(task.mimeType, task.fileName) ?: return@runCatching
+            // Fall back to the default Downloads folder if the chosen folder is gone or not writable,
+            // so the finished file is never silently lost.
+            val saved = runCatching {
+                val root = DocumentFile.fromTreeUri(context, Uri.parse(customTree))
+                    ?.takeIf { it.canWrite() } ?: return@runCatching false
+                val doc = root.createFile(task.mimeType, task.fileName) ?: return@runCatching false
                 context.contentResolver.openOutputStream(doc.uri)?.use { out ->
                     sourceFile.inputStream().use { input -> input.copyTo(out) }
-                }
-            }
-            return
+                } ?: return@runCatching false
+                true
+            }.getOrDefault(false)
+            if (saved) return
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

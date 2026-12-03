@@ -252,6 +252,28 @@ fun TabsManagerSheet(
     }
 }
 
+/** One-line file summary: size • quality • pixels. Shows a loading hint until the probe finishes. */
+@Composable
+fun MediaDetailsLine(info: com.example.model.MediaFileInfo?) {
+    val text = when {
+        info == null -> "Checking file details…"
+        else -> buildList {
+            add(com.example.model.MediaFileInfo.formatBytes(info.sizeBytes))
+            info.qualityLabel?.let { add(it) }
+            if (info.hasPixels) add("${info.width}×${info.height}")
+            if (info.durationMs > 0) add(com.example.model.MediaFileInfo.formatDuration(info.durationMs))
+        }.joinToString(" • ")
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.testTag("media_details_line")
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SniffedMediaSheet(
@@ -307,6 +329,7 @@ fun SniffedMediaSheet(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                MediaDetailsLine(info = item.fileInfo)
                             }
                             IconButton(onClick = { onPlayMedia(item); onDismiss() }) {
                                 Icon(Icons.Rounded.PlayArrow, contentDescription = "Preview media")

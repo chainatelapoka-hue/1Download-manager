@@ -1,0 +1,70 @@
+name: Emulator smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Locate APK and package name
+        id: apk
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          echo "path=$APK" >> "$GITHUB_OUTPUT"
+          PKG=$(grep -o 'applicationId = "[^"]*"' app/build.gradle.kts | head -1 | cut -d'"' -f2)
+          echo "pkg=$PKG" >> "$GITHUB_OUTPUT"
+          echo "APK=$APK PKG=$PKG"
+
+      - name: Run app on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
+          disable-animations: true
+          script: |
+            set -x
+            adb install -r "${{ steps.apk.outputs.path }}"
+            adb logcat -c
+            adb shell monkey -p "${{ steps.apk.outputs.pkg }}" -c android.intent.category.LAUNCHER 1
+            sleep 25
+            mkdir -p "$GITHUB_WORKSPACE/emu-out"
+            adb logcat -d > "$GITHUB_WORKSPACE/emu-out/logcat.txt"
+            adb exec-out screencap -p > "$GITHUB_WORKSPACE/emu-out/screen.png"
+            if adb shell pidof "${{ steps.apk.outputs.pkg }}" > /dev/null; then echo "RESULT: RUNNING" | tee "$GITHUB_WORKSPACE/emu-out/result.txt"; else echo "RESULT: NOT_RUNNING" | tee "$GITHUB_WORKSPACE/emu-out/result.txt"; fi
+            if grep -E "FATAL EXCEPTION|ANR in" "$GITHUB_WORKSPACE/emu-out/logcat.txt" > "$GITHUB_WORKSPACE/emu-out/crashes.txt"; then echo "CRASH_OR_ANR_FOUND"; cat "$GITHUB_WORKSPACE/emu-out/crashes.txt" | head -40; else echo "NO_CRASH_OR_ANR"; fi
+            grep -q "RESULT: RUNNING" "$GITHUB_WORKSPACE/emu-out/result.txt" && ! grep -qE "FATAL EXCEPTION|ANR in" "$GITHUB_WORKSPACE/emu-out/logcat.txt"
+
+      - name: Upload emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-evidence
+          path: emu-out/

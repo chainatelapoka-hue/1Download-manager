@@ -25,7 +25,7 @@ android {
   // Release signing: use a real upload keystore when KEYSTORE_PATH is set (CI secrets or local env).
   // Otherwise fall back to the standard Android debug key so `assembleRelease` still produces an
   // installable APK. Never ship a Play Store build signed with the debug key.
-  val releaseKeystore: File? = System.getenv("KEYSTORE_PATH")?.let { file(it) }
+  val releaseKeystore: File? = System.getenv("KEYSTORE_PATH")?.takeIf { it.isNotBlank() }?.let { file(it) }
   val hasReleaseKeystore = releaseKeystore?.exists() == true
 
   signingConfigs {
